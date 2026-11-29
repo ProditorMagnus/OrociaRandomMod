@@ -1,7 +1,5 @@
 --<<
-H = wesnoth.require "lua/helper.lua"
-helper = H
-T = helper.set_wml_tag_metatable {}
+T = wml.tag
 
 ORM = {}
 ORM.unit = {}
@@ -20,13 +18,13 @@ end
 
 local proxy_var_mt = {
 	__index    = function(t, k)
-		local v = wml.variables_proxy[k]
+		local v = wml.variables[k]
 		if v == nil and Ravana() then
 			--wesnoth.message("INFO","V."..k.." is nil at "..debug.traceback("",2))
 		end
 		return v
 	end,
-	__newindex = function(t, k, v) wml.variables_proxy[k] = v end,
+	__newindex = function(t, k, v) wml.variables[k] = v end,
 }
 
 V = setmetatable({}, proxy_var_mt)

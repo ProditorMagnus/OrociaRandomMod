@@ -1,24 +1,20 @@
 --<<
 function ORM.fun.random_unit(level,x,y,side,for_side)
-	if level == nil then error("Level is nil") end
-	-- TODO 1.13 use wesnoth.random
-	wesnoth.fire("set_variable", { name = "LUA_random", rand = string.format("%d..%d", 1, #level) })
-	local unitid = level[V.LUA_random]
-	V.LUA_random = nil
-	-- wesnoth.fire("unit", { type = unitid, placement = "map_passable", x = x, y = y, side = side })
+	if not level or #level == 0 then error("ORM.fun.random_unit: level is nil or empty") end
+
+	local unitid = mathx.random_choice(level)
+
 	ORM.fun.spawn_unit(unitid, x, y, side, for_side)
-	-- wesnoth.fire("set_variable", { name = "ORM_last_unit", value = unitid })
 	V.ORM_last_unit = unitid
 end
 
 function ORM.fun.previous_unit(x,y,side,for_side)
 	local unitid = V.ORM_last_unit
-	-- wesnoth.fire("unit", { type = unitid, placement = "map_passable", x = x, y = y, side = side })
 	ORM.fun.spawn_unit(unitid, x, y, side, for_side)
 end
 
 function ORM.fun.spawn_unit(type, x, y, side, for_side)
-	if wesnoth.game_config.mp_settings.mp_scenario[-1] == "3" and wesnoth.sides[for_side].controller == "null" and not V.ORM_spawn_for_empty then return end
+	if wesnoth.scenario.mp_settings.mp_scenario:sub(-1) == "3" and wesnoth.sides[for_side].controller == "null" and not V.ORM_spawn_for_empty then return end
 	-- TODO https://github.com/wesnoth/wesnoth/issues/2358
 	-- local u = wesnoth.create_unit({
 		-- type=type,
@@ -28,7 +24,13 @@ function ORM.fun.spawn_unit(type, x, y, side, for_side)
 		-- placement="map_passable" -- not possible in Lua it seems
 	-- })
 	-- wesnoth.put_unit(u)
-	wesnoth.fire("unit", { type = type, placement = "map_passable", x = x, y = y, side = side })
+    wesnoth.wml_actions.unit{
+        type = type,
+        placement = "map",
+        passable = true,
+        x = x, y = y,
+        side = side
+    }
 end
 
 function ORM.fun.spawn_unit_set(level, location, original_type)
@@ -36,7 +38,7 @@ function ORM.fun.spawn_unit_set(level, location, original_type)
 	local waveSetting = V.ORM_wave_choice_setting
 
 	if ORM.unit.level[level] == nil then
-		helper.wml_error("ORM.fun.spawn_unit_set","level "..level.." not implemented")
+		wml.error("ORM.fun.spawn_unit_set","level "..level.." not implemented")
 	end
 	level = ORM.unit.level[level]
 
@@ -56,7 +58,6 @@ function ORM.fun.spawn_unit_set(level, location, original_type)
 	end
 	if waveSetting == "core_predefined" then
 		for _,loc in ipairs(location) do
-			-- wesnoth.fire("unit", { type = original_type, placement = "map_passable", x = loc.x, y = loc.y, side = ai_side })
 			ORM.fun.spawn_unit(original_type, loc.x, loc.y, ai_side, loc.for_side)
 		end
 	end
@@ -94,11 +95,15 @@ function ORM.fun.apply_wave_modifications()
 	-- end
 end
 
-function ORM.fun.backport_label(cfg)
-	cfg.visible_in_fog = true
-	cfg.visible_in_shroud = true
-	-- TODO 1.13 remove in favor of wesnoth.label()
-	wesnoth.fire("label", { x = cfg.x, y = cfg.y, text = cfg.text, color = cfg.color, visible_in_fog = cfg.visible_in_fog, visible_in_shroud = cfg.visible_in_shroud, immutable = cfg.immutable })
+function ORM.fun.add_label(cfg)
+	wesnoth.map.add_label{
+        x = cfg.x, y = cfg.y,
+        text = cfg.text,
+        color = cfg.color,
+        visible_in_fog = true,
+        visible_in_shroud = true,
+        immutable = cfg.immutable
+    }
 end
 
 function ORM.fun.update_spawn_labels()
@@ -107,7 +112,7 @@ function ORM.fun.update_spawn_labels()
 	-- remove and recreate all spawn labels every turn
 	for _, v in pairs(ORM.loc) do
 		for _, loc in ipairs(v) do
-			ORM.fun.backport_label({
+			ORM.fun.add_label({
 				x=loc.x,
 				y=loc.y,
 				text="",
@@ -124,7 +129,7 @@ function ORM.fun.update_spawn_labels()
 		next_wave = next_wave+1
 		if next_wave > wave_trial_limit then
 			if ORM.fun.get_effective_turn_number() ~= V.ORM_win_turn then
-				helper.wml_error("ORM.fun.update_spawn_labels() finding next wave failed")
+				wml.error("ORM.fun.update_spawn_labels() finding next wave failed")
 			end
 			return
 		end
@@ -151,13 +156,13 @@ function ORM.fun.update_spawn_labels()
 	end
 
 	if spawn_label_text then
-		ORM.fun.backport_label({
+		ORM.fun.add_label({
 			x=14,
 			y=2,
 			color="255,127,0",
 			text="Turn "..next_wave+V.ORM_turn_offset..": " .. spawn_label_text
 		})
-		ORM.fun.backport_label({
+		ORM.fun.add_label({
 			x=14,
 			y=21,
 			color="255,127,0",
@@ -177,10 +182,10 @@ function ORM.fun.update_spawn_labels()
 			if waveSetting == "core_predefined" then
 				label_text = v.original_type
 			end
-			if wesnoth.game_config.mp_settings.mp_scenario[-1] ~= "3" or wesnoth.sides[loc.for_side].controller ~= "null" or V.ORM_spawn_for_empty then
+			if wesnoth.scenario.mp_settings.mp_scenario:sub(-1) == "3" ~= "3" or wesnoth.sides[loc.for_side].controller ~= "null" or V.ORM_spawn_for_empty then
 				-- if wave is next turn then labels are more red
 				if next_wave == ORM.fun.get_effective_turn_number()+1 then
-					ORM.fun.backport_label({
+					ORM.fun.add_label({
 						x=loc.x,
 						y=loc.y,
 						text=label_text,
@@ -189,7 +194,7 @@ function ORM.fun.update_spawn_labels()
 						visible_in_shroud=true
 					})
 				else
-					ORM.fun.backport_label({
+					ORM.fun.add_label({
 						x=loc.x,
 						y=loc.y,
 						text=label_text,

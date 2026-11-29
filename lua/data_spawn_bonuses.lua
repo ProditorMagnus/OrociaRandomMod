@@ -4,7 +4,6 @@ function ORM.bonus.evaluate(bonus)
 	local name = bonus.name
 	local bonus = ORM.fun.map(function(e) return e() end, bonus)
 	bonus.name = name
-	-- inspect(bonus)
 	return bonus
 end
 
@@ -29,7 +28,7 @@ end
 
 -- Usable for building trait that includes multiple bonuses
 function ORM.bonus.build(name, effects)
-	if name == nil then helper.wml_error("name being nil in ORM.bonus.build breaks detecting if current turn has one or many bonuses") end
+	if name == nil then wml.error("name being nil in ORM.bonus.build breaks detecting if current turn has one or many bonuses") end
 	effects.name = name
 	return effects
 end

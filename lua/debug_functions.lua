@@ -39,10 +39,10 @@ function ORM.debug.log(o)
 		o = tostring(o)
 	end
 	if type(o) == "string" then
-		debug_log = helper.get_variable_array("ORM_debug_log")
+		debug_log = wml.array_access.get("ORM_debug_log")
 		if debug_log == nil then debug_log = {} end
 		table.insert(debug_log, {value=o})
-		helper.set_variable_array("ORM_debug_log", debug_log)
+		wml.array_access.set("ORM_debug_log", debug_log)
 		ORM.debug.debug_log = {}
 		for i,v in ipairs(debug_log) do
 			table.insert(ORM.debug.debug_log, v.value)
@@ -55,7 +55,7 @@ end
 
 function ORM.debug.show_log()
 	if type(Ravana) ~= "function" or not Ravana() then return end
-	inspect(helper.get_variable_array("ORM_debug_log"))
+	inspect(wml.array_access.get("ORM_debug_log"))
 end
 
 function AE_beta_ORM_debug()
@@ -89,13 +89,10 @@ end
 
 function ORM.debug.inspect_table(t, path)
 	if type(t) ~= "table" then
-		return helper.wml_error("ORM.debug.inspect_table called with "..type(t))
+		return wml.error("ORM.debug.inspect_table called with "..type(t))
 	end
 	
 	local _ = wesnoth.textdomain "wesnoth"
-	H = wesnoth.require "lua/helper.lua"
-	helper = H
-	T = helper.set_wml_tag_metatable {} -- TODO 1.13 wml.tag
 
 	local n=0
 	local s={}
@@ -121,15 +118,6 @@ function ORM.debug.inspect_table(t, path)
 			table.insert(options, k)
 		end
 	end
-	-- dump(s)
-	-- dump(options)
-
-	-- wesnoth.wml_actions.message({
-		-- speaker="narrator",
-		-- scroll=false,
-		-- highlight=false,
-		-- helper.set_variable_array("option", options)
-	-- })
 
 	local dialog = {
 	  T.tooltip { id = "tooltip_large" },

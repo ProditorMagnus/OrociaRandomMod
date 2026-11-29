@@ -20,18 +20,16 @@ function ORM.fun.set_suitable_enemy_color()
 	local seenWhite = false
 	local seenGreen = false
 
-	for i,v in ipairs(wesnoth.sides) do
+	for i, side in ipairs(wesnoth.sides) do
 		if i ~= 1 then
-			if v.color == "1" then
+			local c = side.color
+			if c == "1" or c == "red" then
 				seenRed = true
-			end
-			if v.color == "gold" or v.color == "Rav_yellow" or v.color == "6" then
+			elseif c == "gold" or c == "Rav_yellow" or c == "6" or c == "yellow" then
 				seenGold = true
-			end
-			if v.color == "8" then
+			elseif c == "8" or c == "white" then
 				seenWhite = true
-			end
-			if v.color == "3" then
+			elseif c == "3" or c == "green" then
 				seenGreen = true
 			end
 		end
@@ -42,20 +40,19 @@ function ORM.fun.set_suitable_enemy_color()
 			if seenWhite then
 				if not seenGreen then
 					wesnoth.sides[1].color = "3"
-					wesnoth.wml_actions.modify_side { side=1, flag="flags/flag-[1~4].png:250~RC(magenta>3)", }
+					wesnoth.sides[1].flag = "flags/flag-[1~4].png:250~RC(magenta>3)"
 				end
 			else
 				wesnoth.sides[1].color = "8"
-				wesnoth.wml_actions.modify_side { side=1, flag="flags/flag-[1~4].png:250~RC(magenta>8)", }
+                wesnoth.sides[1].flag = "flags/flag-[1~4].png:250~RC(magenta>8)"
 			end
 		else
 			if V.Rav_Color_Yellow then
 				wesnoth.sides[1].color = "Rav_yellow"
-				-- TODO 1.13.7 can write to flag
-				wesnoth.wml_actions.modify_side { side=1, flag="flags/flag-[1~4].png:250~RC(magenta>Rav_yellow)", }
+                wesnoth.sides[1].flag = "flags/flag-[1~4].png:250~RC(magenta>Rav_yellow)"
 			else
 				wesnoth.sides[1].color = "gold"
-				wesnoth.wml_actions.modify_side { side=1, flag="flags/flag-[1~4].png:250~RC(magenta>gold)", }
+                wesnoth.sides[1].flag = "flags/flag-[1~4].png:250~RC(magenta>gold)"
 			end
 		end
 	end
@@ -64,7 +61,7 @@ end
 function ORM.fun.increment_hpmultiplier()
 	V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 0.01
 	V.ORM_hpmultiplier_announce = "HP multiplier: "..tostring(100*V.ORM_hpmultiplier_setting).." %"
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=22,
 		visible_in_fog=true,
@@ -90,7 +87,7 @@ function ORM.fun.apply_hpmultiplier()
 	for i,u in ipairs(units) do
 		wesnoth.add_modification(u, "object", {
 			ORM.effect.get(ORM.effect.multiply_total_hitpoints(hitpoints_modifier)),
-			ORM.effect.get(ORM.effect.multiply_current_hitpoints(hitpoints_modifier)),
+			--ORM.effect.get(ORM.effect.multiply_current_hitpoints(hitpoints_modifier)), TODO verify units spawn with expected health and full health both with lower and higher multiplier
 			ORM.effect.get(ORM.effect.add_status("ORM_hpmultiplied"))
 		})
 	end
@@ -98,32 +95,47 @@ end
 
 function ORM.fun.initialise_difficulty_modes()
 	V.ORM_hpmultiplier_setting = 0
+
+	local function ultrahardcore()
+		V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 1.1
+		V.ORM_difficulty_setting = 1.2
+		ORM.fun.init_adaptive_difficulty()
+		ORM.fun.set_village_support(1)
+	end
+
+	local function hardcore()
+		V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 1
+		V.ORM_difficulty_setting = 1
+		ORM.fun.init_adaptive_difficulty()
+		ORM.fun.set_village_support(2)
+	end
+
+	local function normal()
+		V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 0.9
+		V.ORM_difficulty_setting = 0.6
+		ORM.fun.set_village_support(3)
+	end
+
+	local function easy()
+		V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 0.8
+		V.ORM_difficulty_setting = 0
+		wesnoth.game_config.kill_experience = 12
+		ORM.fun.set_village_support(4)
+	end
+
 	local switch = {
-		ultrahardcore = function() -- TODO see if can be improved to include name in stacktrace
-			V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 1.1
-			V.ORM_difficulty_setting = 1.2
-			ORM.fun.init_adaptive_difficulty()
-			ORM.fun.set_village_support(1)
-		end,
-		hardcore = function()
-			V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 1
-			V.ORM_difficulty_setting = 1
-			ORM.fun.init_adaptive_difficulty()
-			ORM.fun.set_village_support(2)
-		end,
-		normal = function()
-			V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 0.9
-			V.ORM_difficulty_setting = 0.6
-			ORM.fun.set_village_support(3)
-		end,
-		easy = function()
-			V.ORM_hpmultiplier_setting = V.ORM_hpmultiplier_setting + 0.8
-			V.ORM_difficulty_setting = 0
-			wesnoth.game_config.kill_experience = 12
-			ORM.fun.set_village_support(4)
-		end
+		ultrahardcore = ultrahardcore,
+		hardcore = hardcore,
+		normal = normal,
+		easy = easy,
 	}
-	switch[V.ORM_difficulty_mode]()
+
+	local fn = switch[V.ORM_difficulty_mode]
+	if fn then
+		fn()
+	else
+		wml.error("Unknown ORM_difficulty_mode: " .. tostring(V.ORM_difficulty_mode))
+	end
 end
 
 function ORM.fun.set_village_support(support)
@@ -137,9 +149,9 @@ function ORM.fun.set_village_support(support)
 end
 
 function ORM.fun.remove_turn_limit()
-	if (wesnoth.game_config.last_turn >= 0) then
-		wesnoth.message("Turn limit detected and removed")
-		wesnoth.game_config.last_turn = -1
+	if (wesnoth.scenario.turns >= 0) then
+		wesnoth.interface.add_chat_message("Turn limit detected and removed")
+		wesnoth.scenario.turns = -1
 	end
 end
 
@@ -151,7 +163,7 @@ function ORM.fun.show_setting_labels()
 		[3] = "Chaos (Zonk/res/hp/dmg/str/mv)",
 		[4] = "Mega Chaos (Zonk/res/hp/dmg/mv/str/def)"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=17,
 		text=text[V.ORM_upgrade_setting],
@@ -162,7 +174,7 @@ function ORM.fun.show_setting_labels()
 		[true] = "Individual upgrades ON",
 		[false] = "Individual upgrades OFF"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=3,
 		y=18,
 		text=text[V.ORM_individualupgrade_setting],
@@ -176,7 +188,7 @@ function ORM.fun.show_setting_labels()
 		frozen="Frozen map",
 		swamp="Swamp map"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=18,
 		text=text[V.ORM_map_setting],
@@ -190,7 +202,7 @@ function ORM.fun.show_setting_labels()
 		core_predefined="Core predefined",
 		debug="Debug (No waves)"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=19,
 		text=text[V.ORM_wave_choice_setting],
@@ -201,7 +213,7 @@ function ORM.fun.show_setting_labels()
 		[true] = "Tent ON",
 		[false] = "Tent OFF"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=20,
 		text=text[V.ORM_alliedtent_setting],
@@ -212,7 +224,7 @@ function ORM.fun.show_setting_labels()
 		[true] = "Arsenals ON",
 		[false] = "Arsenals OFF"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=3,
 		y=21,
 		text=text[V.ORM_arsenal_setting],
@@ -223,7 +235,7 @@ function ORM.fun.show_setting_labels()
 		[true] = "Castle destruction ON",
 		[false] = "Castle destruction OFF"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=21,
 		text=text[V.ORM_castledestruction_setting],
@@ -234,14 +246,14 @@ function ORM.fun.show_setting_labels()
 		[true] = "Tent healer ON",
 		[false] = "Tent healer OFF"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=4,
 		y=20,
 		text=text[V.ORM_tenthealer_setting],
 		color="200,200,200"
 	})
 
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=2,
 		y=22,
 		text="HP multiplier: ".. tostring(100*V.ORM_hpmultiplier_setting).." %",
@@ -254,7 +266,7 @@ function ORM.fun.show_setting_labels()
 		normal="Normal",
 		easy="Easy"
 	}
-	ORM.fun.backport_label({
+	ORM.fun.add_label({
 		x=3,
 		y=23,
 		text=text[V.ORM_difficulty_mode],

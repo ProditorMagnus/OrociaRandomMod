@@ -3,9 +3,7 @@
 function ORM.fun.add_allied_tent(x, y)
 	if not V.ORM_alliedtent_setting then return end
 
-	-- TODO 1.13 wesnoth.add_event_handler if it stays after reload
-
-	wesnoth.fire("event", {
+	wesnoth.wml_actions.event{
 		name = "moveto",
 		first_time_only = true,
 		T.filter({
@@ -16,15 +14,13 @@ function ORM.fun.add_allied_tent(x, y)
 		T.lua({
 			code="ORM.fun.on_allied_tent_move("..x..","..y..")"
 		})
-	})
+	}
 
-	local items = wesnoth.require "lua/wml/items.lua"
-	items.place_image(x, y, "scenery/tent-fancy-red.png")
+	wesnoth.interface.add_item_image(x, y, "scenery/tent-fancy-red.png")
 end
 
 function ORM.fun.on_allied_tent_move(x, y)
-	local items = wesnoth.require "lua/wml/items.lua"
-	items.remove(x, y, "scenery/tent-fancy-red.png")
+	wesnoth.interface.remove_item(x, y, "scenery/tent-fancy-red.png")
 
 	if V.ORM_agelessunits_available then
 		if V.ORM_tenthealer_setting then
